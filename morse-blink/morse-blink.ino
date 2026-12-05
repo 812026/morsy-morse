@@ -1,11 +1,9 @@
-int dotDelay = 200;
-int score = 0;
-String currentWord = "";
 
-const int MAX_WORDS = 20;
-String dynamicWords[MAX_WORDS] = {"HI", "CODE", "RADIO", "ELEGOO", "ARDUINO", "73"};
-int wordCount = 6;
-int nextSlot = 6;
+
+int dotDelay = 400;
+int score = 0;
+String target = "";
+bool sparringMode = false;
 
 const char* LETTERS[] = {
   ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..",    // A-I
@@ -18,12 +16,28 @@ const char* NUMBERS[] = {
   ".....", "-....", "--...", "---..", "----."  // 5-9
 };
 
+char randomMorseChar() {
+  if (random(0, 10) < 7) {
+    return (char)('A' + random(0, 26));
+  }
+  return (char)('0' + random(0, 10));
+}
+
+String generateLiveWord(int minLen, int maxLen) {
+  int len = random(minLen, maxLen + 1);
+  String built = "";
+  for (int i = 0; i < len; i++) {
+    built += randomMorseChar();
+  }
+  return built;
+}
+
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   Serial.begin(9600);
-  randomSeed(analogRead(A0));
-  Serial.println("=== Elegoo Dynamic Morse Quiz ===");
-  Serial.println("Commands: !quiz | !repeat | !add WORD | !word WORD | !list | !clear");
+  randomSeed(analogRead(A0) ^ micros());
+  Serial.println("=== Morsy Morse: Real-Time Procedural Mode ===");
+  Serial.println("Commands: !play | !quiz | !repeat | !hint | !speed MS | !stop");
 }
 
 void loop() {
@@ -33,124 +47,95 @@ void loop() {
     input.toUpperCase();
     if (input.length() == 0) return;
 
-    if (input.startsWith("!ADD ")) {
-      String newWord = cleanWord(input.substring(5));
-      if (newWord.length() > 0) {
-        addWord(newWord);
+    if (input.startsWith("!SPEED ")) {
+      int newDelay = input.substring(7).toInt();
+      if (newDelay >= 50 && newDelay <= 1500) {
+        dotDelay = newDelay;
+        Serial.print("Dot timing set to ");
+        Serial.print(dotDelay);
+        Serial.println(" ms.");
       } else {
-        Serial.println("Use A-Z or 0-9 only (e.g. !add ORBIT).");
+        Serial.println("Choose a value between 50 and 1500 ms (e.g. !speed 350).");
       }
       return;
     }
 
-    if (input.startsWith("!WORD ")) {
-      String customWord = cleanWord(input.substring(6));
-      if (customWord.length() > 0) {
-        runQuizWord(customWord);
-      } else {
-        Serial.println("Use A-Z or 0-9 only (e.g. !word ORBIT).");
+    if (input == "!HINT" && target != "") {
+      Serial.print("Pattern: ");
+      for (unsigned int i = 0; i < target.length(); i++) {
+        char c = target[i];
+        if (c >= 'A' && c <= 'Z') Serial.print(LETTERS[c - 'A']);
+        else if (c >= '0' && c <= '9') Serial.print(NUMBERS[c - '0']);
+        Serial.print("  ");
       }
+      Serial.println();
       return;
     }
 
-    if (input == "!LIST") {
-      printWordList();
+    if (input == "!STOP") {
+      sparringMode = false;
+      target = "";
+      Serial.println("Stopped. Type !play or !quiz anytime.");
       return;
     }
 
-    if (input == "!CLEAR") {
-      wordCount = 0;
-      nextSlot = 0;
-      Serial.println("Word pool cleared. Add words with !add WORD or quiz one with !word WORD.");
+    if (input == "!PLAY") {
+      sparringMode = true;
+      nextSparringChar();
       return;
     }
 
     if (input == "!QUIZ") {
-      if (wordCount == 0) {
-        Serial.println("Word pool is empty! Use !add WORD or !word WORD.");
-        return;
-      }
-      int idx = random(0, wordCount);
-      runQuizWord(dynamicWords[idx]);
+      sparringMode = false;
+      target = generateLiveWord(2, 4);
+      Serial.println("\n[Live Sequence] Watch the L LED...");
+      delay(500);
+      blinkSequence(target);
+      Serial.println("Type your guess (or !repeat / !hint):");
       return;
     }
 
-    if (input == "!REPEAT" && currentWord != "") {
+    if (input == "!REPEAT" && target != "") {
       Serial.println("Replaying...");
-      delay(400);
-      blinkWord(currentWord);
+      delay(350);
+      blinkSequence(target);
       return;
     }
 
-    if (currentWord != "") {
-      if (input == currentWord) {
+    if (target != "") {
+      if (input == target) {
         score++;
-        Serial.print("Correct! Streak: ");
+        Serial.print("Hit! Streak: ");
         Serial.println(score);
       } else {
         score = 0;
-        Serial.print("Not quite — it was ");
-        Serial.print(currentWord);
+        Serial.print("Miss — it was ");
+        Serial.print(target);
         Serial.println(". Streak reset to 0.");
       }
-      currentWord = "";
-      Serial.println("Type !quiz for another word.");
+      target = "";
+
+      if (sparringMode) {
+        delay(450);
+        nextSparringChar();
+      } else {
+        Serial.println("Type !play or !quiz for the next round.");
+      }
     }
   }
 }
 
-String cleanWord(String raw) {
-  raw.trim();
-  String out = "";
-  for (unsigned int i = 0; i < raw.length(); i++) {
-    char c = raw[i];
-    if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
-      out += c;
-    }
-  }
-  return out;
+void nextSparringChar() {
+  target = String(randomMorseChar());
+  Serial.println("\n[Sparring] Watch L LED...");
+  delay(400);
+  blinkSequence(target);
+  Serial.println("Your guess (or !repeat / !hint / !stop):");
 }
 
-void addWord(const String& w) {
-  if (wordCount < MAX_WORDS) {
-    dynamicWords[wordCount] = w;
-    wordCount++;
-    nextSlot = wordCount % MAX_WORDS;
-  } else {
-    dynamicWords[nextSlot] = w;
-    nextSlot = (nextSlot + 1) % MAX_WORDS;
-  }
-  Serial.print("Added word: ");
-  Serial.print(w);
-  Serial.print(" (pool size: ");
-  Serial.print(wordCount);
-  Serial.println(")");
-}
-
-void printWordList() {
-  Serial.print("Words (");
-  Serial.print(wordCount);
-  Serial.print("/");
-  Serial.print(MAX_WORDS);
-  Serial.print("): ");
-  for (int i = 0; i < wordCount; i++) {
-    Serial.print(dynamicWords[i]);
-    if (i < wordCount - 1) Serial.print(", ");
-  }
-  Serial.println();
-}
-
-void runQuizWord(const String& word) {
-  currentWord = word;
-  Serial.println("\nWatch the onboard L LED...");
-  delay(600);
-  blinkWord(currentWord);
-  Serial.println("Type your guess (or !repeat to watch again):");
-}
-
-void blinkWord(const String& word) {
-  for (unsigned int i = 0; i < word.length(); i++) {
-    char c = word[i];
+void blinkSequence(const String& seq) {
+  for (unsigned int i = 0; i < seq.length(); i++) {
+    char c = seq[i];
     if (c >= 'A' && c <= 'Z') {
       flashCode(LETTERS[c - 'A']);
     } else if (c >= '0' && c <= '9') {
