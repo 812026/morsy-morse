@@ -1,6 +1,6 @@
 
 
-int dotDelay = 400;
+int dotDelay = 406;
 int score = 0;
 String target = "";
 bool sparringMode = false;
