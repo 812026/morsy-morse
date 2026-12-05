@@ -6,8 +6,8 @@ An interactive Arduino/Elegoo Serial game that procedurally generates and blinks
 * Any Elegoo or Arduino-compatible board (UNO R3, Mega 2560, Nano)
 * USB cable (zero external wiring required)
 
-## Timing Rules (Default `400ms` Dot)
-* **Dot (`.`):** Quick flash (`400ms`)
+## Timing Rules (Default `406ms` Dot)
+* **Dot (`.`):** Quick flash (`406ms`)
 * **Dash (`-`):** Long hold (`1200ms`, 3× dot length)
 * **Letter Gap:** Pause between characters (`800ms`)
 
@@ -16,6 +16,6 @@ An interactive Arduino/Elegoo Serial game that procedurally generates and blinks
 * `!quiz` — Generates and blinks a random 2–4 character alphanumeric sequence
 * `!repeat` — Replays the current blink sequence
 * `!hint` — Prints the `.` and `-` pattern for the current sequence
-* `!speed MS` — Adjusts dot duration in milliseconds (e.g., `!speed 400`)
+* `!speed MS` — Adjusts dot duration in milliseconds (e.g., `!speed 406`)
 * `!stop` — Exits sparring mode
 * `<GUESS>` — Checks your answer and updates your streak
